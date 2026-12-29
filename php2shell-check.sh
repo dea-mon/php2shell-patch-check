@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # php2shell-check: read-only PHP2Shell exposure check for Linux web servers
 # Checks CVE-2026-109618 and CVE-2026-109619 (PHP2Shell, patched 21 Oct 2026).
-# Also reports whether PHP's session upload progress setting is on, which a
-# third, still-unpatched flaw (CVE-2026-115560) needs, and searches web server
+# Also reports the session upload progress setting for the separate November
+# CVE-2026-115560 (not a patch-status check), and searches web server
 # and PHP logs for signs of the attack (exploitation started 17 Oct 2026).
 #
 # READ-ONLY. This script never installs, updates, restarts, deletes or edits
@@ -28,7 +28,7 @@
 set -u
 export LC_ALL=C
 
-TOOL_VERSION="1.3.2"
+TOOL_VERSION="1.3.3"
 CVE_A="CVE-2026-109618"
 CVE_B="CVE-2026-109619"
 SINCE="2026-10-16"          # attacks seen from 17 Oct; look a day earlier
@@ -293,9 +293,9 @@ done
 shopt -u nullglob
 
 # ---------- CVE-2026-115560: session upload progress (read-only) ----------
-# A third flaw, not yet patched, needs session.upload_progress.enabled on (PHP's
-# default) plus a site that switches session.serialize_handler at run time.
-# Switching upload progress off blocks it. This only reads settings.
+# PHP fixed the separate November CVE on 19 Nov 2026; disabling upload progress
+# was a temporary mitigation. This only reports observed settings, not the
+# November patch status.
 # record: sapi|path|enabled(on/off/unknown)|serialize_handler|ini_dir
 UPLOAD_PROGRESS=()
 ini_token() { # key  <phpinfo text or html on stdin> -> first value after the key
@@ -577,7 +577,7 @@ if [ "$SCAN_LOGS" -eq 1 ]; then
 fi
 
 if [ ${#UPLOAD_PROGRESS[@]} -gt 0 ]; then
-  head1 "Third flaw (CVE-2026-115560, not yet patched)"
+  head1 "Separate November flaw (CVE-2026-115560): settings only"
   for u in "${UPLOAD_PROGRESS[@]}"; do
     IFS='|' read -r sapi path en sh dir <<<"$u"
     case "$en" in on) c=$Y ;; off) c=$G ;; *) c=$D ;; esac
@@ -585,10 +585,10 @@ if [ ${#UPLOAD_PROGRESS[@]} -gt 0 ]; then
   done
   [ ${#UP_OVERRIDES_OFF[@]} -gt 0 ] && say "  ${D}Switched off per site in: ${UP_OVERRIDES_OFF[*]}${N}"
   if [ $N_UP_ON -gt 0 ]; then
-    say "  ${Y}Session upload progress is on. Until PHP ships a fix, add this line to php.ini (or a conf.d file) and restart PHP:${N}"
+    say "  ${Y}Session upload progress is on. PHP fixed CVE-2026-115560 on 19 November 2026. Check your provider's latest supported package; if using the earlier temporary mitigation, this setting disables upload progress:${N}"
     say "      session.upload_progress.enabled = 0"
     say "  ${D}It can't be set with ini_set(). Side effect: server-side upload progress bars stop updating.${N}"
-    [ $N_UP_RISKY -gt 0 ] && say "  ${Y}serialize_handler is set to php_binary or php_serialize, which this flaw relies on. Switch upload progress off now.${N}"
+    [ $N_UP_RISKY -gt 0 ] && say "  ${Y}serialize_handler is set to php_binary or php_serialize. This is a configuration observation, not proof of exposure or patch status.${N}"
   else
     say "  ${G}Session upload progress is off on every web runtime checked.${N}"
   fi
@@ -600,7 +600,7 @@ case "$VERDICT" in
   NO_PHP_FOUND)  say "  ${G}${B}NO PHP FOUND${N}  This server does not appear to run PHP." ;;
   NOT_CONFIRMED) say "  ${Y}${B}NOT CONFIRMED${N}  Some runtimes could not be confirmed as fixed. Ask your provider, or book a Patch Check." ;;
   ACTION_NEEDED) say "  ${R}${B}ACTION NEEDED${N}"
-    [ $N_VULN -gt 0 ] && say "  · Update PHP to 8.5.12, 8.4.27, 8.3.36 or 8.2.35 (or your distro's patched package)."
+    [ $N_VULN -gt 0 ] && say "  · Update using your provider's latest supported package. The first October PHP2Shell fixes were 8.5.12, 8.4.27, 8.3.36 and 8.2.35."
     [ ${#STALE[@]} -gt 0 ] && say "  · Restart PHP-FPM / LiteSpeed / Apache so the patched code is live."
     [ ${#UNTRUSTED[@]} -gt 0 ] && say "  · PHP programs found in places other users can change. They were not run. Treat the server as possibly compromised and get help."
     [ ${#SUSPICIOUS[@]} -gt 0 ] && say "  · Files matching web-shell patterns found. Treat the server as possibly compromised and get help before deleting anything."
@@ -608,7 +608,7 @@ case "$VERDICT" in
     say "  · UK guidance (NCSC): update internet-facing PHP now, or take it offline until you can." ;;
 esac
 [ "$VERDICT" != "ACTION_NEEDED" ] && [ $N_LOG_REVIEW -gt 0 ] && say "  ${Y}Review the log entries listed above: they can mean the server was probed or attacked before it was patched.${N}"
-[ $N_UP_ON -gt 0 ] && say "  ${Y}Also: switch off session upload progress (see \"Third flaw\" above) until PHP fixes CVE-2026-115560.${N}"
+[ $N_UP_ON -gt 0 ] && say "  ${Y}Also: the November CVE-2026-115560 patch status is not verified by this October PHP2Shell result; confirm the running provider package.${N}"
 
 # ---------- 7. JSON report ----------
 if [ -n "$JSON_OUT" ]; then
