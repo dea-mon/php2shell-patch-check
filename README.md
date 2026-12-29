@@ -1,8 +1,8 @@
 # php2shell-patch-check
 
-A free, read-only check for **PHP2Shell** (CVE-2026-109618 and CVE-2026-109619) on Linux web servers. It tells you whether every copy of PHP on the server includes the fix, whether PHP needs a restart to load it, and whether there are signs the server was attacked. It also tells you whether PHP's session upload progress setting is on, which a third, not-yet-patched flaw (CVE-2026-115560) needs, and gives the one-line fix.
+A free, read-only check for **PHP2Shell** (CVE-2026-109618 and CVE-2026-109619) on Linux web servers. It tells you whether every copy of PHP on the server includes the fix, whether PHP needs a restart to load it, and whether there are signs the server was attacked. It also reports the session upload progress setting, without certifying the separate November fix for CVE-2026-115560. PHP fixed that issue on 19 November 2026 in 8.2.36, 8.3.37, 8.4.28 and 8.5.13 ([PHP advisory](https://github.com/php/php-src/security/advisories/GHSA-658j-r8rw-q6mx)). Use the latest supported provider package; the October fix minimums do not establish November patch status.
 
-PHP fixed the flaws on 21 October 2026, in PHP **8.5.12, 8.4.27, 8.3.36 and 8.2.35**. Many Linux distributions instead backport the fix into older version numbers, so the version alone doesn't tell you. This script checks the installed package as well.
+PHP fixed the two October PHP2Shell flaws on 21 October 2026, in PHP **8.5.12, 8.4.27, 8.3.36 and 8.2.35**. Many Linux distributions instead backport the fix into older version numbers, so the version alone doesn't tell you. This script checks the installed package as well.
 
 It is the same script served at [entidex.com/php2shell](https://entidex.com/php2shell), made by [Entidex](https://entidex.com).
 
@@ -49,7 +49,7 @@ Run it only on servers you own or are authorised to manage.
 Check a self-hosted runner, or a build image, in CI:
 
 ```yaml
-- uses: dea-mon/php2shell-patch-check@v1.3.2
+- uses: dea-mon/php2shell-patch-check@v1.3.3
   with:
     fail-on: action-needed   # or: not-confirmed, never
 ```
